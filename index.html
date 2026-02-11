@@ -1,0 +1,1082 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>MarkTab - Markdown Bookmark Manager</title>
+<style>
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+:root {
+  --bg: #1a1a2e;
+  --surface: #16213e;
+  --surface2: #0f3460;
+  --accent: #e94560;
+  --accent2: #533483;
+  --text: #eee;
+  --text-dim: #999;
+  --border: #2a2a4a;
+  --link: #7ec8e3;
+  --link-hover: #b8e4f0;
+  --group-bg: #1c2541;
+  --search-bg: #0d1b2a;
+  --tag: #2a4066;
+  --scrollbar: #2a2a4a;
+  --scrollbar-thumb: #4a4a6a;
+  --row-height: 36px;
+  --header-height: 48px;
+}
+
+html, body {
+  height: 100%;
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', sans-serif;
+  background: var(--bg);
+  color: var(--text);
+  overflow: hidden;
+}
+
+/* Scrollbar */
+::-webkit-scrollbar { width: 8px; }
+::-webkit-scrollbar-track { background: var(--scrollbar); }
+::-webkit-scrollbar-thumb { background: var(--scrollbar-thumb); border-radius: 4px; }
+
+#app {
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+}
+
+/* Top bar */
+.topbar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 16px;
+  background: var(--surface);
+  border-bottom: 1px solid var(--border);
+  flex-shrink: 0;
+  z-index: 10;
+}
+
+.topbar h1 {
+  font-size: 18px;
+  font-weight: 700;
+  color: var(--accent);
+  white-space: nowrap;
+}
+
+.search-box {
+  flex: 1;
+  max-width: 500px;
+  position: relative;
+}
+
+.search-box input {
+  width: 100%;
+  padding: 6px 12px 6px 32px;
+  background: var(--search-bg);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  color: var(--text);
+  font-size: 14px;
+  outline: none;
+  transition: border-color 0.2s;
+}
+
+.search-box input:focus { border-color: var(--accent); }
+
+.search-box::before {
+  content: '\1F50D';
+  position: absolute;
+  left: 10px;
+  top: 50%;
+  transform: translateY(-50%);
+  font-size: 13px;
+  pointer-events: none;
+}
+
+.stats {
+  font-size: 12px;
+  color: var(--text-dim);
+  white-space: nowrap;
+}
+
+.topbar-actions {
+  display: flex;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+button {
+  padding: 5px 12px;
+  background: var(--surface2);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: 5px;
+  font-size: 13px;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background 0.15s;
+}
+
+button:hover { background: var(--accent2); }
+button.primary { background: var(--accent); border-color: var(--accent); }
+button.primary:hover { background: #c73a52; }
+
+/* Layout */
+.main {
+  display: flex;
+  flex: 1;
+  overflow: hidden;
+}
+
+/* Sidebar */
+.sidebar {
+  width: 220px;
+  background: var(--surface);
+  border-right: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  flex-shrink: 0;
+}
+
+.sidebar-header {
+  padding: 10px 12px;
+  font-size: 12px;
+  font-weight: 600;
+  text-transform: uppercase;
+  color: var(--text-dim);
+  border-bottom: 1px solid var(--border);
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.sidebar-list {
+  flex: 1;
+  overflow-y: auto;
+  padding: 4px 0;
+}
+
+.sidebar-item {
+  padding: 6px 12px;
+  font-size: 13px;
+  cursor: pointer;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  border-left: 3px solid transparent;
+  transition: background 0.1s;
+}
+
+.sidebar-item:hover { background: var(--surface2); }
+.sidebar-item.active { background: var(--surface2); border-left-color: var(--accent); }
+
+.sidebar-item .count {
+  font-size: 11px;
+  color: var(--text-dim);
+  background: var(--border);
+  padding: 1px 6px;
+  border-radius: 10px;
+}
+
+/* Content area */
+.content {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+/* Group header in virtual list */
+.group-header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 16px;
+  height: var(--header-height);
+  background: var(--group-bg);
+  border-bottom: 1px solid var(--border);
+  cursor: pointer;
+  user-select: none;
+  position: sticky;
+  top: 0;
+  z-index: 2;
+}
+
+.group-header:hover { background: var(--surface2); }
+
+.group-header .arrow {
+  font-size: 10px;
+  transition: transform 0.15s;
+  color: var(--text-dim);
+  width: 14px;
+  text-align: center;
+}
+
+.group-header .arrow.collapsed { transform: rotate(-90deg); }
+
+.group-header .title {
+  font-size: 14px;
+  font-weight: 600;
+  flex: 1;
+}
+
+.group-header .group-count {
+  font-size: 12px;
+  color: var(--text-dim);
+}
+
+.group-header .group-actions {
+  display: flex;
+  gap: 4px;
+  opacity: 0;
+  transition: opacity 0.15s;
+}
+
+.group-header:hover .group-actions { opacity: 1; }
+
+.group-actions button {
+  padding: 2px 8px;
+  font-size: 11px;
+}
+
+/* Bookmark row */
+.bookmark-row {
+  display: flex;
+  align-items: center;
+  padding: 0 16px 0 38px;
+  height: var(--row-height);
+  border-bottom: 1px solid rgba(255,255,255,0.03);
+  transition: background 0.1s;
+}
+
+.bookmark-row:hover { background: rgba(255,255,255,0.04); }
+
+.bookmark-row .favicon {
+  width: 16px;
+  height: 16px;
+  margin-right: 8px;
+  border-radius: 2px;
+  flex-shrink: 0;
+  background: var(--border);
+}
+
+.bookmark-row a {
+  color: var(--link);
+  text-decoration: none;
+  font-size: 13px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  flex: 1;
+}
+
+.bookmark-row a:hover { color: var(--link-hover); text-decoration: underline; }
+
+.bookmark-row .domain {
+  font-size: 11px;
+  color: var(--text-dim);
+  margin-left: 12px;
+  white-space: nowrap;
+  flex-shrink: 0;
+  max-width: 200px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.bookmark-row .description {
+  font-size: 11px;
+  color: var(--text-dim);
+  margin-left: 12px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 250px;
+  flex-shrink: 1;
+}
+
+.bookmark-row .row-actions {
+  display: flex;
+  gap: 4px;
+  opacity: 0;
+  margin-left: 8px;
+  flex-shrink: 0;
+}
+
+.bookmark-row:hover .row-actions { opacity: 1; }
+
+.row-actions button {
+  padding: 1px 6px;
+  font-size: 11px;
+  background: transparent;
+  border: 1px solid var(--border);
+}
+
+/* Virtual scroll container */
+.scroll-container {
+  flex: 1;
+  overflow-y: auto;
+  position: relative;
+}
+
+.virtual-spacer {
+  width: 100%;
+}
+
+/* Editor overlay */
+.editor-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(0,0,0,0.7);
+  z-index: 100;
+  display: none;
+  align-items: center;
+  justify-content: center;
+}
+
+.editor-overlay.visible { display: flex; }
+
+.editor-panel {
+  width: 80vw;
+  height: 80vh;
+  background: var(--surface);
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.editor-panel .editor-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--border);
+}
+
+.editor-panel textarea {
+  flex: 1;
+  background: var(--bg);
+  color: var(--text);
+  border: none;
+  padding: 16px;
+  font-family: 'SF Mono', 'Fira Code', 'Consolas', monospace;
+  font-size: 13px;
+  line-height: 1.5;
+  resize: none;
+  outline: none;
+  tab-size: 2;
+}
+
+.editor-panel .editor-footer {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 8px 16px;
+  border-top: 1px solid var(--border);
+  font-size: 12px;
+  color: var(--text-dim);
+}
+
+/* Drop zone */
+.drop-zone {
+  display: none;
+  position: fixed;
+  inset: 0;
+  background: rgba(233, 69, 96, 0.15);
+  border: 3px dashed var(--accent);
+  z-index: 50;
+  align-items: center;
+  justify-content: center;
+  font-size: 24px;
+  font-weight: 600;
+  color: var(--accent);
+}
+
+.drop-zone.visible { display: flex; }
+
+/* Empty state */
+.empty-state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  height: 100%;
+  color: var(--text-dim);
+  gap: 16px;
+  padding: 40px;
+  text-align: center;
+}
+
+.empty-state h2 { font-size: 20px; color: var(--text); }
+.empty-state p { font-size: 14px; max-width: 500px; line-height: 1.6; }
+.empty-state code {
+  background: var(--surface2);
+  padding: 2px 6px;
+  border-radius: 3px;
+  font-size: 13px;
+}
+
+/* Toast */
+.toast {
+  position: fixed;
+  bottom: 20px;
+  right: 20px;
+  background: var(--surface2);
+  color: var(--text);
+  padding: 10px 18px;
+  border-radius: 6px;
+  border: 1px solid var(--border);
+  font-size: 13px;
+  z-index: 200;
+  opacity: 0;
+  transform: translateY(10px);
+  transition: all 0.2s;
+  pointer-events: none;
+}
+
+.toast.visible { opacity: 1; transform: translateY(0); }
+
+/* Responsive */
+@media (max-width: 768px) {
+  .sidebar { display: none; }
+  .bookmark-row .domain { display: none; }
+  .bookmark-row .description { display: none; }
+}
+</style>
+</head>
+<body>
+<div id="app">
+  <div class="topbar">
+    <h1>MarkTab</h1>
+    <div class="search-box">
+      <input type="text" id="searchInput" placeholder="Search bookmarks... (/ to focus)" autocomplete="off">
+    </div>
+    <span class="stats" id="stats"></span>
+    <div class="topbar-actions">
+      <button onclick="collapseAll()">Collapse All</button>
+      <button onclick="expandAll()">Expand All</button>
+      <button onclick="openEditor()">Edit Markdown</button>
+      <button onclick="document.getElementById('fileInput').click()">Import .md</button>
+      <button onclick="exportMarkdown()">Export .md</button>
+      <button class="primary" onclick="addGroup()">+ Group</button>
+      <input type="file" id="fileInput" accept=".md,.txt,.markdown" style="display:none" onchange="handleFileImport(event)">
+    </div>
+  </div>
+
+  <div class="main">
+    <div class="sidebar">
+      <div class="sidebar-header">
+        <span>Groups</span>
+        <span id="groupCount"></span>
+      </div>
+      <div class="sidebar-list" id="sidebarList"></div>
+    </div>
+    <div class="content">
+      <div class="scroll-container" id="scrollContainer">
+        <div id="listContent"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="editor-overlay" id="editorOverlay">
+  <div class="editor-panel">
+    <div class="editor-header">
+      <strong>Edit Bookmarks (Markdown)</strong>
+      <div style="display:flex;gap:6px">
+        <button onclick="applyEditor()">Apply</button>
+        <button onclick="closeEditor()">Cancel</button>
+      </div>
+    </div>
+    <textarea id="editorTextarea" spellcheck="false"></textarea>
+    <div class="editor-footer">
+      <span>Format: <code>## Group Name</code> then <code>- [Title](url) - description</code></span>
+      <span id="editorStats"></span>
+    </div>
+  </div>
+</div>
+
+<div class="drop-zone" id="dropZone">Drop .md file here</div>
+<div class="toast" id="toast"></div>
+
+<script>
+// --- State ---
+let groups = [];          // [{name, collapsed, bookmarks: [{title, url, description, domain}]}]
+let filteredGroups = [];  // Same shape, after search
+let searchQuery = '';
+let activeGroupIdx = -1;  // -1 = all
+
+const STORAGE_KEY = 'marktab_data';
+
+// --- Markdown parser ---
+function parseMarkdown(md) {
+  const lines = md.split('\n');
+  const result = [];
+  let current = null;
+
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i].trim();
+    if (!line) continue;
+
+    // Heading -> new group (##, ###, # all work)
+    const hMatch = line.match(/^#{1,6}\s+(.+)/);
+    if (hMatch) {
+      current = { name: hMatch[1].trim(), collapsed: false, bookmarks: [] };
+      result.push(current);
+      continue;
+    }
+
+    // Bookmark line: - [title](url) or - [title](url) - description
+    const bMatch = line.match(/^[-*]\s+\[([^\]]*)\]\(([^)]+)\)(?:\s*[-–]\s*(.+))?/);
+    if (bMatch) {
+      if (!current) {
+        current = { name: 'Unsorted', collapsed: false, bookmarks: [] };
+        result.push(current);
+      }
+      const url = bMatch[2].trim();
+      let domain = '';
+      try { domain = new URL(url).hostname.replace(/^www\./, ''); } catch {}
+      current.bookmarks.push({
+        title: bMatch[1].trim() || url,
+        url: url,
+        description: (bMatch[3] || '').trim(),
+        domain: domain
+      });
+      continue;
+    }
+
+    // Bare URL line: - https://...
+    const bareMatch = line.match(/^[-*]\s+(https?:\/\/\S+)/);
+    if (bareMatch) {
+      if (!current) {
+        current = { name: 'Unsorted', collapsed: false, bookmarks: [] };
+        result.push(current);
+      }
+      const url = bareMatch[1].trim();
+      let domain = '';
+      try { domain = new URL(url).hostname.replace(/^www\./, ''); } catch {}
+      current.bookmarks.push({
+        title: domain || url,
+        url: url,
+        description: '',
+        domain: domain
+      });
+    }
+  }
+
+  return result;
+}
+
+// --- Markdown serializer ---
+function toMarkdown(grps) {
+  let md = '';
+  for (const g of grps) {
+    md += `## ${g.name}\n\n`;
+    for (const b of g.bookmarks) {
+      md += `- [${b.title}](${b.url})`;
+      if (b.description) md += ` - ${b.description}`;
+      md += '\n';
+    }
+    md += '\n';
+  }
+  return md.trimEnd() + '\n';
+}
+
+// --- Search / filter ---
+function applyFilter() {
+  const q = searchQuery.toLowerCase();
+  if (!q) {
+    filteredGroups = groups.map(g => ({ ...g, bookmarks: [...g.bookmarks] }));
+  } else {
+    filteredGroups = [];
+    for (const g of groups) {
+      const matches = g.bookmarks.filter(b =>
+        b.title.toLowerCase().includes(q) ||
+        b.url.toLowerCase().includes(q) ||
+        b.domain.toLowerCase().includes(q) ||
+        b.description.toLowerCase().includes(q) ||
+        g.name.toLowerCase().includes(q)
+      );
+      if (matches.length > 0) {
+        filteredGroups.push({ ...g, bookmarks: matches });
+      }
+    }
+  }
+
+  if (activeGroupIdx >= 0) {
+    const name = groups[activeGroupIdx]?.name;
+    if (name) {
+      filteredGroups = filteredGroups.filter(g => g.name === name);
+    }
+  }
+
+  renderAll();
+}
+
+// --- Render ---
+function renderAll() {
+  renderSidebar();
+  renderList();
+  renderStats();
+}
+
+function renderStats() {
+  const total = groups.reduce((s, g) => s + g.bookmarks.length, 0);
+  const shown = filteredGroups.reduce((s, g) => s + (g.collapsed ? 0 : g.bookmarks.length), 0);
+  const gCount = filteredGroups.length;
+  document.getElementById('stats').textContent =
+    searchQuery || activeGroupIdx >= 0
+      ? `${shown} shown / ${total} total`
+      : `${total} bookmarks in ${groups.length} groups`;
+  document.getElementById('groupCount').textContent = groups.length;
+}
+
+function renderSidebar() {
+  const list = document.getElementById('sidebarList');
+  let html = `<div class="sidebar-item${activeGroupIdx === -1 ? ' active' : ''}" onclick="selectGroup(-1)">
+    <span>All Bookmarks</span>
+    <span class="count">${groups.reduce((s,g) => s + g.bookmarks.length, 0)}</span>
+  </div>`;
+  for (let i = 0; i < groups.length; i++) {
+    const g = groups[i];
+    html += `<div class="sidebar-item${activeGroupIdx === i ? ' active' : ''}" onclick="selectGroup(${i})">
+      <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(g.name)}</span>
+      <span class="count">${g.bookmarks.length}</span>
+    </div>`;
+  }
+  list.innerHTML = html;
+}
+
+// --- Virtual scroll ---
+// Builds a flat row model, then only renders visible rows into the DOM.
+let flatRows = [];     // [{type:'header'|'bookmark', height, gi, bi, data}]
+let totalHeight = 0;
+let lastRenderRange = null;
+const ROW_H = 36;
+const HEADER_H = 48;
+const OVERSCAN = 10;   // extra rows above/below viewport
+
+function buildFlatRows() {
+  flatRows = [];
+  for (let gi = 0; gi < filteredGroups.length; gi++) {
+    const g = filteredGroups[gi];
+    const realIdx = groups.findIndex(og => og.name === g.name);
+    flatRows.push({ type: 'header', height: HEADER_H, gi: realIdx, data: g });
+    if (!g.collapsed) {
+      for (let bi = 0; bi < g.bookmarks.length; bi++) {
+        flatRows.push({ type: 'bookmark', height: ROW_H, gi: realIdx, bi, data: g.bookmarks[bi] });
+      }
+    }
+  }
+  totalHeight = flatRows.reduce((s, r) => s + r.height, 0);
+  // Precompute offsets
+  let offset = 0;
+  for (const r of flatRows) {
+    r.offset = offset;
+    offset += r.height;
+  }
+}
+
+function renderList() {
+  const container = document.getElementById('listContent');
+  const scrollEl = document.getElementById('scrollContainer');
+
+  if (filteredGroups.length === 0 && groups.length === 0) {
+    container.innerHTML = `<div class="empty-state">
+      <h2>Welcome to MarkTab</h2>
+      <p>A lightweight markdown-driven bookmark manager. Get started by:</p>
+      <p>1. Click <strong>Import .md</strong> to load a markdown file<br>
+         2. Click <strong>Edit Markdown</strong> to paste/write bookmarks<br>
+         3. Drag & drop a .md file onto the window</p>
+      <p>Markdown format:</p>
+      <p><code>## Group Name</code><br>
+         <code>- [Title](https://url.com) - description</code></p>
+    </div>`;
+    return;
+  }
+
+  if (filteredGroups.length === 0) {
+    container.innerHTML = `<div class="empty-state"><p>No bookmarks match your search.</p></div>`;
+    return;
+  }
+
+  buildFlatRows();
+
+  // Set total height for scrollbar
+  container.style.height = totalHeight + 'px';
+  container.style.position = 'relative';
+  container.innerHTML = '';
+
+  lastRenderRange = null;
+  renderVisibleRows();
+}
+
+function renderVisibleRows() {
+  if (flatRows.length === 0) return;
+
+  const scrollEl = document.getElementById('scrollContainer');
+  const container = document.getElementById('listContent');
+  const scrollTop = scrollEl.scrollTop;
+  const viewHeight = scrollEl.clientHeight;
+
+  // Binary search for first visible row
+  let lo = 0, hi = flatRows.length - 1;
+  while (lo < hi) {
+    const mid = (lo + hi) >> 1;
+    if (flatRows[mid].offset + flatRows[mid].height <= scrollTop) lo = mid + 1;
+    else hi = mid;
+  }
+  const startIdx = Math.max(0, lo - OVERSCAN);
+
+  // Find last visible row
+  let endIdx = lo;
+  while (endIdx < flatRows.length && flatRows[endIdx].offset < scrollTop + viewHeight) endIdx++;
+  endIdx = Math.min(flatRows.length - 1, endIdx + OVERSCAN);
+
+  // Skip re-render if range hasn't changed
+  if (lastRenderRange && lastRenderRange[0] === startIdx && lastRenderRange[1] === endIdx) return;
+  lastRenderRange = [startIdx, endIdx];
+
+  // Render only visible rows
+  const frag = document.createDocumentFragment();
+  for (let i = startIdx; i <= endIdx; i++) {
+    const row = flatRows[i];
+    const el = row.type === 'header' ? createHeaderEl(row) : createBookmarkEl(row);
+    el.style.position = 'absolute';
+    el.style.top = row.offset + 'px';
+    el.style.left = '0';
+    el.style.right = '0';
+    el.style.height = row.height + 'px';
+    frag.appendChild(el);
+  }
+
+  container.innerHTML = '';
+  container.style.height = totalHeight + 'px';
+  container.style.position = 'relative';
+  container.appendChild(frag);
+}
+
+function createHeaderEl(row) {
+  const g = row.data;
+  const realIdx = row.gi;
+  const div = document.createElement('div');
+  div.className = 'group-header';
+  div.innerHTML = `
+    <span class="arrow${g.collapsed ? ' collapsed' : ''}">&#9660;</span>
+    <span class="title">${esc(g.name)}</span>
+    <span class="group-count">${g.bookmarks.length} links</span>
+    <div class="group-actions">
+      <button data-action="open" data-gi="${realIdx}">Open All</button>
+      <button data-action="rename" data-gi="${realIdx}">Rename</button>
+      <button data-action="delete" data-gi="${realIdx}">Delete</button>
+    </div>`;
+  div.addEventListener('click', (e) => {
+    const btn = e.target.closest('button[data-action]');
+    if (btn) {
+      e.stopPropagation();
+      const action = btn.dataset.action;
+      const gi = parseInt(btn.dataset.gi);
+      if (action === 'open') openAllInGroup(gi);
+      else if (action === 'rename') renameGroup(gi);
+      else if (action === 'delete') deleteGroup(gi);
+      return;
+    }
+    toggleGroup(realIdx);
+  });
+  return div;
+}
+
+function createBookmarkEl(row) {
+  const b = row.data;
+  const div = document.createElement('div');
+  div.className = 'bookmark-row';
+  div.innerHTML = `
+    <img class="favicon" src="https://www.google.com/s2/favicons?domain=${encodeURIComponent(b.domain)}&sz=32" alt="" loading="lazy" onerror="this.style.display='none'">
+    <a href="${esc(b.url)}" target="_blank" rel="noopener" title="${esc(b.url)}">${esc(b.title)}</a>
+    ${b.description ? `<span class="description" title="${esc(b.description)}">${esc(b.description)}</span>` : ''}
+    <span class="domain">${esc(b.domain)}</span>
+    <div class="row-actions">
+      <button data-action="copy">Copy</button>
+      <button data-action="del">Del</button>
+    </div>`;
+  div.addEventListener('click', (e) => {
+    const btn = e.target.closest('button[data-action]');
+    if (!btn) return;
+    e.preventDefault();
+    if (btn.dataset.action === 'copy') copyUrl(b.url);
+    else if (btn.dataset.action === 'del') deleteBookmark(row.gi, row.bi);
+  });
+  return div;
+}
+
+function esc(s) {
+  const d = document.createElement('div');
+  d.textContent = s;
+  return d.innerHTML;
+}
+
+// --- Actions ---
+function selectGroup(idx) {
+  activeGroupIdx = idx;
+  applyFilter();
+}
+
+function toggleGroup(idx) {
+  groups[idx].collapsed = !groups[idx].collapsed;
+  save();
+  applyFilter();
+}
+
+function collapseAll() {
+  groups.forEach(g => g.collapsed = true);
+  save();
+  applyFilter();
+}
+
+function expandAll() {
+  groups.forEach(g => g.collapsed = false);
+  save();
+  applyFilter();
+}
+
+function openAllInGroup(idx) {
+  const g = groups[idx];
+  if (g.bookmarks.length > 20) {
+    if (!confirm(`Open ${g.bookmarks.length} tabs?`)) return;
+  }
+  g.bookmarks.forEach(b => window.open(b.url, '_blank'));
+}
+
+function addGroup() {
+  const name = prompt('Group name:');
+  if (!name) return;
+  groups.push({ name, collapsed: false, bookmarks: [] });
+  save();
+  applyFilter();
+  toast(`Group "${name}" created`);
+}
+
+function renameGroup(idx) {
+  const name = prompt('New name:', groups[idx].name);
+  if (!name) return;
+  groups[idx].name = name;
+  save();
+  applyFilter();
+}
+
+function deleteGroup(idx) {
+  if (!confirm(`Delete "${groups[idx].name}" and its ${groups[idx].bookmarks.length} bookmarks?`)) return;
+  groups.splice(idx, 1);
+  if (activeGroupIdx >= groups.length) activeGroupIdx = -1;
+  save();
+  applyFilter();
+  toast('Group deleted');
+}
+
+function deleteBookmark(gi, bi) {
+  groups[gi].bookmarks.splice(bi, 1);
+  if (groups[gi].bookmarks.length === 0) {
+    groups.splice(gi, 1);
+    if (activeGroupIdx >= groups.length) activeGroupIdx = -1;
+  }
+  save();
+  applyFilter();
+}
+
+function copyUrl(url) {
+  navigator.clipboard.writeText(url).then(() => toast('URL copied'));
+}
+
+// --- Editor ---
+function openEditor() {
+  document.getElementById('editorTextarea').value = toMarkdown(groups);
+  document.getElementById('editorOverlay').classList.add('visible');
+  updateEditorStats();
+}
+
+function closeEditor() {
+  document.getElementById('editorOverlay').classList.remove('visible');
+}
+
+function applyEditor() {
+  const md = document.getElementById('editorTextarea').value;
+  groups = parseMarkdown(md);
+  save();
+  applyFilter();
+  closeEditor();
+  toast('Bookmarks updated from markdown');
+}
+
+function updateEditorStats() {
+  const ta = document.getElementById('editorTextarea');
+  const lines = ta.value.split('\n').length;
+  document.getElementById('editorStats').textContent = `${lines} lines`;
+}
+
+// --- Import / Export ---
+function handleFileImport(event) {
+  const file = event.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = (e) => {
+    const md = e.target.result;
+    const imported = parseMarkdown(md);
+    if (imported.length === 0) {
+      toast('No bookmarks found in file');
+      return;
+    }
+    // Merge: add new groups or append to existing
+    for (const ig of imported) {
+      const existing = groups.find(g => g.name === ig.name);
+      if (existing) {
+        const existingUrls = new Set(existing.bookmarks.map(b => b.url));
+        for (const b of ig.bookmarks) {
+          if (!existingUrls.has(b.url)) existing.bookmarks.push(b);
+        }
+      } else {
+        groups.push(ig);
+      }
+    }
+    save();
+    applyFilter();
+    const count = imported.reduce((s, g) => s + g.bookmarks.length, 0);
+    toast(`Imported ${count} bookmarks in ${imported.length} groups`);
+  };
+  reader.readAsText(file);
+  event.target.value = '';
+}
+
+function exportMarkdown() {
+  const md = toMarkdown(groups);
+  const blob = new Blob([md], { type: 'text/markdown' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'bookmarks.md';
+  a.click();
+  URL.revokeObjectURL(a.href);
+  toast('Exported bookmarks.md');
+}
+
+// --- Drag & Drop ---
+document.addEventListener('dragover', (e) => {
+  e.preventDefault();
+  document.getElementById('dropZone').classList.add('visible');
+});
+
+document.addEventListener('dragleave', (e) => {
+  if (e.relatedTarget === null) {
+    document.getElementById('dropZone').classList.remove('visible');
+  }
+});
+
+document.addEventListener('drop', (e) => {
+  e.preventDefault();
+  document.getElementById('dropZone').classList.remove('visible');
+  const file = e.dataTransfer.files[0];
+  if (file) {
+    const reader = new FileReader();
+    reader.onload = (ev) => {
+      const imported = parseMarkdown(ev.target.result);
+      for (const ig of imported) {
+        const existing = groups.find(g => g.name === ig.name);
+        if (existing) {
+          const existingUrls = new Set(existing.bookmarks.map(b => b.url));
+          for (const b of ig.bookmarks) {
+            if (!existingUrls.has(b.url)) existing.bookmarks.push(b);
+          }
+        } else {
+          groups.push(ig);
+        }
+      }
+      save();
+      applyFilter();
+      const count = imported.reduce((s, g) => s + g.bookmarks.length, 0);
+      toast(`Imported ${count} bookmarks`);
+    };
+    reader.readAsText(file);
+  }
+});
+
+// --- Keyboard shortcuts ---
+document.addEventListener('keydown', (e) => {
+  // "/" to focus search
+  if (e.key === '/' && document.activeElement.tagName !== 'INPUT' && document.activeElement.tagName !== 'TEXTAREA') {
+    e.preventDefault();
+    document.getElementById('searchInput').focus();
+  }
+  // Escape to clear search or close editor
+  if (e.key === 'Escape') {
+    if (document.getElementById('editorOverlay').classList.contains('visible')) {
+      closeEditor();
+    } else {
+      document.getElementById('searchInput').value = '';
+      searchQuery = '';
+      document.getElementById('searchInput').blur();
+      applyFilter();
+    }
+  }
+});
+
+// --- Search input ---
+let searchDebounceTimer = null;
+document.getElementById('searchInput').addEventListener('input', (e) => {
+  searchQuery = e.target.value;
+  clearTimeout(searchDebounceTimer);
+  searchDebounceTimer = setTimeout(() => applyFilter(), 80);
+});
+
+// --- Virtual scroll listener ---
+let scrollRafPending = false;
+document.getElementById('scrollContainer').addEventListener('scroll', () => {
+  if (!scrollRafPending) {
+    scrollRafPending = true;
+    requestAnimationFrame(() => {
+      renderVisibleRows();
+      scrollRafPending = false;
+    });
+  }
+});
+
+// --- Editor textarea ---
+document.getElementById('editorTextarea').addEventListener('input', updateEditorStats);
+
+// --- Toast ---
+function toast(msg) {
+  const el = document.getElementById('toast');
+  el.textContent = msg;
+  el.classList.add('visible');
+  clearTimeout(toast._t);
+  toast._t = setTimeout(() => el.classList.remove('visible'), 2000);
+}
+
+// --- Persistence ---
+function save() {
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(groups));
+  } catch {}
+}
+
+function load() {
+  try {
+    const data = localStorage.getItem(STORAGE_KEY);
+    if (data) {
+      groups = JSON.parse(data);
+      return true;
+    }
+  } catch {}
+  return false;
+}
+
+// --- Init ---
+if (!load()) {
+  // Load sample if nothing in storage
+  groups = [];
+}
+applyFilter();
+</script>
+</body>
+</html>

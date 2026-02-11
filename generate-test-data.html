@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html>
+<head><title>Generate Test Bookmarks</title></head>
+<body>
+<h2>Generate 10K Test Bookmarks</h2>
+<p>Click the button to download a markdown file with ~10,000 bookmarks for testing MarkTab performance.</p>
+<button onclick="generate()" style="padding:10px 20px;font-size:16px;cursor:pointer">Generate & Download</button>
+<script>
+function generate() {
+  const categories = [
+    'Programming', 'JavaScript', 'Python', 'Rust', 'Go', 'DevOps',
+    'Machine Learning', 'Data Science', 'Web Design', 'Mobile Dev',
+    'Security', 'Databases', 'Cloud Computing', 'Game Development',
+    'Blockchain', 'IoT', 'Networking', 'Linux', 'Windows', 'macOS',
+    'React', 'Vue', 'Angular', 'Svelte', 'Node.js', 'Deno',
+    'Docker', 'Kubernetes', 'Terraform', 'AWS', 'GCP', 'Azure',
+    'Testing', 'CI/CD', 'Monitoring', 'APIs', 'GraphQL', 'REST',
+    'Algorithms', 'System Design', 'Career', 'Freelancing',
+    'Open Source', 'Tutorials', 'News', 'Podcasts', 'Videos',
+    'Books', 'Courses', 'Tools', 'Utilities', 'Productivity'
+  ];
+
+  const domains = [
+    'github.com', 'dev.to', 'medium.com', 'stackoverflow.com',
+    'reddit.com', 'twitter.com', 'youtube.com', 'docs.google.com',
+    'notion.so', 'figma.com', 'vercel.com', 'netlify.com',
+    'aws.amazon.com', 'cloud.google.com', 'azure.microsoft.com',
+    'npmjs.com', 'pypi.org', 'crates.io', 'pkg.go.dev',
+    'blog.pragmaticengineer.com', 'martinfowler.com', 'kentcdodds.com',
+    'css-tricks.com', 'smashingmagazine.com', 'web.dev', 'mdn.io'
+  ];
+
+  const adjectives = [
+    'Complete', 'Ultimate', 'Practical', 'Advanced', 'Modern',
+    'Essential', 'Comprehensive', 'Quick', 'Definitive', 'Official',
+    'Simple', 'Deep', 'Clean', 'Fast', 'Minimal', 'Full',
+    'Interactive', 'Visual', 'Hands-on', 'Real-world'
+  ];
+
+  const nouns = [
+    'Guide', 'Tutorial', 'Reference', 'Handbook', 'Cheatsheet',
+    'Documentation', 'Examples', 'Patterns', 'Best Practices', 'Tips',
+    'Course', 'Workshop', 'Walkthrough', 'Overview', 'Introduction',
+    'Deep Dive', 'Masterclass', 'Bootcamp', 'Roadmap', 'Toolkit'
+  ];
+
+  let md = '';
+  let total = 0;
+  const perGroup = 200;
+
+  for (const cat of categories) {
+    md += `## ${cat}\n\n`;
+    for (let i = 0; i < perGroup; i++) {
+      const adj = adjectives[Math.floor(Math.random() * adjectives.length)];
+      const noun = nouns[Math.floor(Math.random() * nouns.length)];
+      const domain = domains[Math.floor(Math.random() * domains.length)];
+      const slug = `${cat.toLowerCase().replace(/[^a-z]/g,'-')}-${adj.toLowerCase()}-${i}`;
+      const title = `${adj} ${cat} ${noun} #${i+1}`;
+      const url = `https://${domain}/${slug}`;
+      const desc = i % 3 === 0 ? ` - A ${adj.toLowerCase()} resource for ${cat.toLowerCase()}` : '';
+      md += `- [${title}](${url})${desc}\n`;
+      total++;
+    }
+    md += '\n';
+  }
+
+  const blob = new Blob([md], { type: 'text/markdown' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'test-10k-bookmarks.md';
+  a.click();
+  URL.revokeObjectURL(a.href);
+  document.body.innerHTML += `<p>Downloaded ${total} bookmarks in ${categories.length} groups.</p>`;
+}
+</script>
+</body>
+</html>
